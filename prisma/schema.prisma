@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  // attributes
+  id String @id @default(cuid())
+  email String @unique
+  username String @unique
+  clerkId String @unique
+  name String?
+  bio String?
+  image String?
+  location String?
+  website String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations
+  posts Post[]
+  comments Comment[]
+  likes Like[]
+
+  followers Follows[] @relation("userFollowers")
+  following Follows[] @relation("userFollowing")
+
+  notificationsRecieved Notification[] @relation("notificationReceiver")
+  notificationsCreated Notification[] @relation("notificationCreator")
+}
+
+model Post {
+  // attributes
+  id String @id @default(cuid())
+  authorId String
+  content String?
+  image String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes Like[]
+  notifications Notification[]
+}
+
+model Comment {
+  // attributes
+  id String @id @default(cuid())
+  content String
+  authorId String
+  postId String
+  createdAt DateTime @default(now())
+
+  // relations
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  // optimization
+  @@index([authorId, postId]) // composite index
+}
+
+model Like {
+  // attributes
+  id String @id @default(cuid())
+  userId String
+  postId String
+  createdAt DateTime @default(now())
+
+  // relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  // optimization
+  @@unique([userId, postId]) // prevents same user liking the post multiple times, also creates an index by default
+}
+
+model Follows {
+  // attributes
+  followingId String
+  followerId String
+  createdAt DateTime @default(now())
+
+  // relations
+  follower User @relation("userFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("userFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  // optimization and key handling
+  @@id([followerId, followingId]) // composite key, also creates an index
+}
+
+model Notification {
+  // attribute
+  id String @id @default(cuid())
+  receiverId String
+  creatorId String
+  type NotificationType
+  read Boolean @default(false)
+  postId String?
+  commentId String?
+  createdAt DateTime @default(now())
+
+  // relations
+  receiver User @relation("notificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  creator User @relation("notificationCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  // optimization
+  @@index([receiverId, createdAt])
+}
+
+enum NotificationType {
+  LIKE
+  FOLLOW
+  COMMENT
+}
